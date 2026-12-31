@@ -118,7 +118,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   const [question, setQuestion] = useState<Question | null>(null);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
-  const [remaining, setRemaining] = useState(20);
+  const [remaining, setRemaining] = useState(30);
 
   const [hintUsage, setHintUsage] = useState<HintUsage>({
     used_5050: false,
@@ -560,7 +560,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
       const elapsed =
         (Date.now() - new Date(question.started_at).getTime()) / 1000;
 
-      setRemaining(Math.max(0, Math.ceil(20 - elapsed)));
+      setRemaining(Math.max(0, Math.ceil(30 - elapsed)));
     };
 
     updateTimer();
@@ -890,7 +890,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 r="51"
                 style={{
                   strokeDasharray: 320.44,
-                  strokeDashoffset: 320.44 * (1 - Math.max(0, Math.min(20, remaining)) / 20),
+                  strokeDashoffset: 320.44 * (1 - Math.max(0, Math.min(30, remaining)) / 30),
                 }}
               />
             </svg>
@@ -911,6 +911,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
         </h2>
 
         <section
+          className="sq-hints-panel"
           style={{
             marginTop: 28,
             padding: "20px",
