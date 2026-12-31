@@ -6289,3 +6289,567 @@ body { min-height: 100dvh; }
     transform: none !important;
   }
 }
+
+
+/* ==========================================================
+   SHADOWQUIZ — ANSWER RESPONSE / GAME SHOW FEEDBACK
+   Subtle selection, lock-in confirmation and result reveal.
+   ========================================================== */
+.sq-live-question .sq-live-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .55rem;
+  min-height: 1.65rem;
+  margin-top: .2rem;
+  color: #a9c5e8;
+  transition: color .2s ease;
+}
+.sq-live-status-indicator {
+  width: .48rem;
+  height: .48rem;
+  flex: 0 0 .48rem;
+  border-radius: 50%;
+  background: #54baff;
+  box-shadow: 0 0 12px rgba(84,186,255,.75);
+}
+.sq-live-status.is-answered {
+  color: #8af5df;
+}
+.sq-live-status.is-answered .sq-live-status-indicator {
+  background: #43e6bd;
+  box-shadow: 0 0 0 4px rgba(67,230,189,.1), 0 0 16px rgba(67,230,189,.85);
+  animation: sq-answer-status-pulse 1.5s ease-in-out infinite;
+}
+.sq-answer-progress {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  width: min(100%, 700px);
+  margin: .55rem auto 1rem;
+  padding: .65rem .8rem;
+  border: 1px solid rgba(112,177,238,.16);
+  border-radius: .75rem;
+  background: linear-gradient(90deg, rgba(7,19,39,.72), rgba(7,12,25,.55));
+}
+.sq-answer-progress-copy {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.sq-answer-progress-label {
+  color: #8197b7;
+  font-size: .58rem;
+  font-weight: 900;
+  letter-spacing: .13em;
+}
+.sq-answer-progress-copy strong {
+  color: #eaf6ff;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.sq-answer-progress-copy i {
+  color: #6b86a9;
+  font-style: normal;
+}
+.sq-answer-progress-track {
+  height: .42rem;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255,255,255,.09);
+}
+.sq-answer-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #168cff, #4de2e0);
+  box-shadow: 0 0 12px rgba(55,195,255,.55);
+  transition: width .35s ease;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translateZ(0);
+  transition: transform .22s ease, filter .22s ease, opacity .22s ease, box-shadow .22s ease, border-color .22s ease !important;
+}
+.sq-answer-choice-letter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: .7rem;
+  margin-bottom: .5rem;
+  color: rgba(255,255,255,.76);
+  font-size: .62rem;
+  font-weight: 950;
+  letter-spacing: .16em;
+}
+.sq-answer-choice-mark {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: 0 0 1.65rem;
+  border: 1px solid rgba(255,255,255,.65);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255,255,255,.15);
+  font-size: 1rem;
+  line-height: 1;
+  box-shadow: 0 0 15px rgba(255,255,255,.22);
+  animation: sq-answer-mark-in .28s cubic-bezier(.2,.8,.2,1.3) both;
+}
+.sq-answer-choice-text {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-selected {
+  z-index: 1;
+  border-color: rgba(117,239,255,.98) !important;
+  box-shadow:
+    0 0 0 2px rgba(83,220,255,.22),
+    0 0 28px rgba(45,190,255,.42),
+    inset 0 0 24px rgba(67,208,255,.16) !important;
+  animation: sq-answer-select-in .32s cubic-bezier(.2,.8,.2,1.1) both;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-unselected {
+  opacity: .48 !important;
+  filter: saturate(.55) brightness(.78);
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-correct {
+  opacity: 1 !important;
+  filter: none;
+  border-color: #54f0a8 !important;
+  box-shadow: 0 0 0 2px rgba(84,240,168,.2), 0 0 30px rgba(43,235,145,.42), inset 0 0 24px rgba(43,235,145,.16) !important;
+  animation: sq-answer-correct-reveal .48s ease-out both;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-wrong {
+  opacity: 1 !important;
+  filter: none;
+  border-color: #ff5878 !important;
+  box-shadow: 0 0 0 2px rgba(255,88,120,.2), 0 0 28px rgba(255,45,85,.38), inset 0 0 24px rgba(255,45,85,.14) !important;
+  animation: sq-answer-wrong-shake .38s ease both;
+}
+@keyframes sq-answer-status-pulse {
+  0%,100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(.78); opacity: .65; }
+}
+@keyframes sq-answer-mark-in {
+  from { transform: scale(.45) rotate(-18deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes sq-answer-select-in {
+  from { transform: scale(.975); }
+  to { transform: scale(1); }
+}
+@keyframes sq-answer-correct-reveal {
+  0% { filter: brightness(1); }
+  45% { filter: brightness(1.35); }
+  100% { filter: brightness(1.08); }
+}
+@keyframes sq-answer-wrong-shake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
+}
+@media (max-width: 520px) {
+  .sq-answer-progress { gap: .55rem; padding: .55rem .65rem; }
+  .sq-answer-progress-label { font-size: .52rem; }
+  .sq-answer-progress-copy strong { font-size: .82rem; }
+  .sq-answer-choice-letter { font-size: .55rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-answer-choice,
+  .sq-answer-choice-mark,
+  .sq-live-status-indicator,
+  .sq-answer-progress-track > span {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* ==========================================================
+   SHADOWQUIZ — VISIBLE ANSWER FEEDBACK (OVERRIDE)
+   Stronger, reliable animation for the actual answer buttons.
+   ========================================================== */
+.sq-live-question .sq-answer-grid > button.sq-answer-choice {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  text-align: left !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  transform-origin: center !important;
+  transition:
+    transform .24s ease,
+    filter .24s ease,
+    opacity .24s ease,
+    border-color .24s ease,
+    box-shadow .24s ease !important;
+}
+.sq-answer-choice-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  width: 100%;
+  min-width: 0;
+}
+.sq-answer-choice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.sq-answer-choice-text strong {
+  display: inline-block;
+  margin-right: .18rem;
+  color: #fff !important;
+  font-weight: 1000;
+  letter-spacing: .03em;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-selected {
+  z-index: 2 !important;
+  opacity: 1 !important;
+  filter: brightness(1.22) saturate(1.25) !important;
+  border: 2px solid #8af3ff !important;
+  box-shadow:
+    0 0 0 3px rgba(90,220,255,.2),
+    0 0 22px rgba(50,205,255,.62),
+    0 0 48px rgba(50,155,255,.28),
+    inset 0 0 28px rgba(105,230,255,.2) !important;
+  animation: sq-answer-lock-visible .72s cubic-bezier(.18,.8,.25,1.2) both !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-unselected {
+  opacity: .58 !important;
+  filter: brightness(.72) saturate(.62) !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-correct {
+  z-index: 3 !important;
+  opacity: 1 !important;
+  filter: brightness(1.18) saturate(1.15) !important;
+  border: 2px solid #68ffc0 !important;
+  box-shadow:
+    0 0 0 3px rgba(80,255,177,.2),
+    0 0 26px rgba(43,255,156,.65),
+    0 0 54px rgba(43,235,145,.28),
+    inset 0 0 30px rgba(43,255,156,.2) !important;
+  animation: sq-answer-correct-visible .85s ease-out both !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice.is-wrong {
+  z-index: 3 !important;
+  opacity: 1 !important;
+  filter: brightness(1.15) saturate(1.2) !important;
+  border: 2px solid #ff6b8a !important;
+  box-shadow:
+    0 0 0 3px rgba(255,80,120,.2),
+    0 0 26px rgba(255,45,95,.62),
+    0 0 52px rgba(255,45,95,.25),
+    inset 0 0 28px rgba(255,45,95,.18) !important;
+  animation: sq-answer-wrong-visible .55s ease both !important;
+}
+.sq-answer-choice-mark {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 50%;
+  background: rgba(0,0,0,.24);
+  color: #fff !important;
+  font-size: 1.25rem;
+  font-weight: 1000;
+  animation: sq-answer-mark-visible .42s cubic-bezier(.18,.8,.25,1.35) both !important;
+}
+@keyframes sq-answer-lock-visible {
+  0% { transform: scale(.94); filter: brightness(1); }
+  45% { transform: scale(1.035); filter: brightness(1.5); }
+  100% { transform: scale(1); filter: brightness(1.22); }
+}
+@keyframes sq-answer-correct-visible {
+  0% { transform: scale(.97); }
+  35% { transform: scale(1.035); filter: brightness(1.65); }
+  100% { transform: scale(1); filter: brightness(1.18); }
+}
+@keyframes sq-answer-wrong-visible {
+  0%,100% { transform: translateX(0) scale(1); }
+  18% { transform: translateX(-6px) scale(1.015); }
+  36% { transform: translateX(6px) scale(1.015); }
+  54% { transform: translateX(-4px) scale(1.01); }
+  72% { transform: translateX(3px) scale(1.005); }
+}
+@keyframes sq-answer-mark-visible {
+  0% { transform: scale(.2) rotate(-35deg); opacity: 0; }
+  70% { transform: scale(1.18) rotate(7deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice,
+  .sq-answer-choice-mark {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* ==========================================================
+   SHADOWQUIZ — READABILITY PASS
+   Larger answer labels and a centered question heading.
+   ========================================================== */
+
+/* Question: center it within the middle column and make it easier to read. */
+.sq-room-screen .sq-live-question .sq-live-question-title,
+.sq-live-question .sq-live-question-title {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin-inline: auto !important;
+  text-align: center !important;
+  text-wrap: balance;
+  font-size: clamp(1.3rem, 2vw, 1.8rem) !important;
+  line-height: 1.3 !important;
+  font-weight: 900 !important;
+}
+
+/* Answer text: the letter and answer stay on one readable line where possible. */
+.sq-room-screen .sq-live-question .sq-answer-grid > button.sq-answer-choice,
+.sq-live-question .sq-answer-grid > button.sq-answer-choice {
+  font-size: clamp(1.12rem, 1.45vw, 1.42rem) !important;
+  line-height: 1.4 !important;
+  padding: clamp(1rem, 1.45vw, 1.4rem) !important;
+  min-height: 5.2rem !important;
+  text-align: left !important;
+}
+.sq-room-screen .sq-live-question .sq-answer-choice-text,
+.sq-live-question .sq-answer-choice-text {
+  font-size: inherit !important;
+  line-height: 1.4 !important;
+  font-weight: 800 !important;
+}
+.sq-room-screen .sq-live-question .sq-answer-choice-text strong,
+.sq-live-question .sq-answer-choice-text strong {
+  font-size: 1.08em !important;
+  font-weight: 1000 !important;
+}
+
+/* Keep the centered heading readable on phones without crowding the timer. */
+@media (max-width: 640px) {
+  .sq-room-screen .sq-live-question .sq-live-question-title,
+  .sq-live-question .sq-live-question-title {
+    font-size: clamp(1.08rem, 4.5vw, 1.38rem) !important;
+    line-height: 1.28 !important;
+    padding: 10px 6px !important;
+  }
+  .sq-room-screen .sq-live-question .sq-answer-grid > button.sq-answer-choice,
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice {
+    font-size: clamp(1rem, 3.8vw, 1.18rem) !important;
+    line-height: 1.32 !important;
+    padding: 12px 10px !important;
+    min-height: 4.5rem !important;
+  }
+}
+
+
+/* SHADOWQUIZ — FINAL ANSWER TEXT SIZE OVERRIDE */
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text,
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text strong {
+  font-size: clamp(1.3rem, 1.8vw, 1.65rem) !important;
+  line-height: 1.4 !important;
+  font-weight: 850 !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text strong {
+  font-weight: 1000 !important;
+}
+@media (max-width: 640px) {
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text,
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text strong {
+    font-size: clamp(1.12rem, 4.5vw, 1.35rem) !important;
+  }
+}
+
+
+/* SHADOWQUIZ — FINAL ANSWER ALIGNMENT */
+.sq-live-question .sq-answer-grid > button.sq-answer-choice {
+  text-align: center !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-content {
+  justify-content: center !important;
+  text-align: center !important;
+  gap: .55rem !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text {
+  flex: 0 1 auto !important;
+  text-align: center !important;
+  font-size: clamp(1.235rem, 1.71vw, 1.57rem) !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text strong {
+  font-size: inherit !important;
+}
+@media (max-width: 640px) {
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text {
+    font-size: clamp(1.06rem, 4.275vw, 1.28rem) !important;
+  }
+}
+
+
+/* SHADOWQUIZ — COMPACT ANSWER LAYOUT
+   Reduce vertical footprint so the question and all answers fit
+   on common laptop screens without unnecessary scrolling. */
+.sq-live-question .sq-answer-grid {
+  gap: clamp(.55rem, .9vw, .8rem) !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice {
+  min-height: 3.65rem !important;
+  padding: .72rem 1rem !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-content {
+  gap: .45rem !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text {
+  font-size: clamp(1.05rem, 1.35vw, 1.28rem) !important;
+  line-height: 1.25 !important;
+}
+.sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text strong {
+  font-size: inherit !important;
+}
+.sq-live-question .sq-answer-choice-mark {
+  width: 1.55rem !important;
+  height: 1.55rem !important;
+  flex-basis: 1.55rem !important;
+  font-size: 1rem !important;
+}
+.sq-live-question .sq-answer-progress {
+  margin-top: .35rem !important;
+  margin-bottom: .65rem !important;
+  padding: .48rem .7rem !important;
+}
+.sq-live-question .sq-live-question-title {
+  margin-top: .45rem !important;
+  margin-bottom: .55rem !important;
+  padding-block: .35rem !important;
+}
+@media (max-width: 640px) {
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice {
+    min-height: 3.35rem !important;
+    padding: .62rem .7rem !important;
+  }
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text {
+    font-size: clamp(.98rem, 3.6vw, 1.12rem) !important;
+  }
+}
+
+
+/* ==========================================================
+   SHADOWQUIZ — MOBILE GAME SCREEN COMPACT LAYOUT
+   Reduce vertical height on phones while preserving controls.
+   ========================================================== */
+@media (max-width: 640px) {
+  .sq-live-question {
+    margin-top: .55rem !important;
+    padding: .65rem !important;
+    border-radius: 1rem !important;
+  }
+
+  .sq-question-main-row {
+    grid-template-columns: 54px minmax(0, 1fr) 54px !important;
+    gap: 6px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .sq-question-timer-side .sq-timer-ring {
+    width: 52px !important;
+    height: 52px !important;
+    min-width: 52px !important;
+  }
+
+  .sq-question-main-row .sq-live-question-title {
+    min-height: 54px !important;
+    margin: 0 !important;
+    padding: 5px 7px !important;
+    font-size: clamp(.88rem, 3.6vw, 1.08rem) !important;
+    line-height: 1.2 !important;
+  }
+
+  .sq-question-count {
+    min-width: 0 !important;
+    padding: 5px 4px !important;
+  }
+
+  .sq-live-status {
+    min-height: 1.2rem !important;
+    margin-top: .1rem !important;
+    font-size: .68rem !important;
+  }
+
+  .sq-answer-progress {
+    margin: .25rem auto .5rem !important;
+    padding: .38rem .55rem !important;
+  }
+
+  .sq-live-question .sq-answer-grid {
+    gap: .45rem !important;
+    margin-top: .45rem !important;
+  }
+
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice {
+    min-height: 3.05rem !important;
+    padding: .48rem .5rem !important;
+    border-radius: .72rem !important;
+  }
+
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-content {
+    gap: .25rem !important;
+  }
+
+  .sq-live-question .sq-answer-grid > button.sq-answer-choice .sq-answer-choice-text {
+    font-size: clamp(.92rem, 3.35vw, 1.05rem) !important;
+    line-height: 1.18 !important;
+  }
+
+  .sq-live-question .sq-answer-choice-mark {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+    flex-basis: 1.25rem !important;
+    font-size: .82rem !important;
+  }
+
+  .sq-live-question .sq-hints-panel {
+    margin-top: .45rem !important;
+    padding: .45rem !important;
+    border-radius: .75rem !important;
+  }
+
+  .sq-live-question .sq-answer-status,
+  .sq-live-question .sq-players-panel {
+    margin-top: .5rem !important;
+    padding: .55rem !important;
+  }
+
+  .sq-live-question .sq-answer-status-message {
+    margin-top: .45rem !important;
+    padding: .5rem .6rem !important;
+  }
+
+  .sq-live-question .sq-answer-status-message p,
+  .sq-live-question .sq-answer-status-next > div span {
+    font-size: .68rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .sq-live-question .sq-feedback-card {
+    margin-top: .55rem !important;
+    padding: .65rem !important;
+  }
+}

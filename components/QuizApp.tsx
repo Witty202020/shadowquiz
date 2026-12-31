@@ -722,7 +722,6 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     question?.id,
     questionResults?.question_id,
     roomPin,
-    remaining,
     everyoneAnswered,
     loadRoomState,
     loadPlayers,
