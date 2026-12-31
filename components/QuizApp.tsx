@@ -82,11 +82,24 @@ const CATEGORIES = [
 
 type QuizScreen = "home" | "create" | "join" | "room";
 
+type PublicRoom = {
+  room_id: string;
+  room_name: string;
+  host_name: string;
+  player_count: number;
+  created_at: string;
+};
+
 export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScreen; roomPinParam?: string }) {
   const router = useRouter();
   const [sessionReady, setSessionReady] = useState(screen !== "room");
   const [roomPin, setRoomPin] = useState("");
   const [hostNickname, setHostNickname] = useState("");
+  const [roomType, setRoomType] = useState<"public" | "private">("private");
+  const [activeRoomType, setActiveRoomType] = useState<"public" | "private">("private");
+  const [roomName, setRoomName] = useState("");
+  const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
+  const [publicRoomsLoading, setPublicRoomsLoading] = useState(false);
   const [playerPin, setPlayerPin] = useState("");
   const [nickname, setNickname] = useState("");
   const [playerId, setPlayerId] = useState("");
@@ -150,11 +163,14 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
         pin?: string;
         playerId?: string;
         nickname?: string;
+        roomType?: "public" | "private";
       };
 
       if (saved.pin !== roomPinParam) {
         throw new Error("PIN v adrese neodpovídá uložené herní relaci.");
       }
+
+      setActiveRoomType(saved.roomType === "public" ? "public" : "private");
 
       if (saved.role === "host" && saved.playerId) {
         setRoomPin(roomPinParam);
@@ -648,6 +664,8 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     try {
       const { data, error } = await supabase.rpc("create_room", {
         p_category: "vseobecne",
+        p_room_type: roomType,
+        p_room_name: roomType === "public" ? roomName.trim() : null,
       });
       if (error) throw error;
 
@@ -667,6 +685,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
       window.sessionStorage.setItem("shadowquiz-session", JSON.stringify({
         role: "host",
         pin,
+        roomType,
         playerId: host.id,
         nickname: hostNickname.trim(),
       }));
@@ -678,6 +697,60 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
           ? error.message
           : "Místnost se nepodařilo vytvořit."
       );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const loadPublicRooms = useCallback(async () => {
+    setPublicRoomsLoading(true);
+    try {
+      const { data, error } = await supabase.rpc("get_public_rooms");
+      if (error) throw error;
+      setPublicRooms((data || []) as PublicRoom[]);
+    } catch (error) {
+      console.error("Veřejné místnosti:", error);
+      setErrorMessage(error instanceof Error ? error.message : "Veřejné místnosti se nepodařilo načíst.");
+    } finally {
+      setPublicRoomsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (screen !== "join") return;
+    void loadPublicRooms();
+    const interval = window.setInterval(() => void loadPublicRooms(), 10000);
+    return () => window.clearInterval(interval);
+  }, [screen, loadPublicRooms]);
+
+  async function joinPublicRoom(room: PublicRoom) {
+    if (loading) return;
+    if (nickname.trim().length < 2 || nickname.trim().length > 20) {
+      setErrorMessage("Přezdívka musí mít 2 až 20 znaků.");
+      return;
+    }
+    setLoading(true);
+    setErrorMessage("");
+    try {
+      const { data, error } = await supabase.rpc("join_public_room", {
+        p_room_id: room.room_id,
+        p_nickname: nickname.trim(),
+      });
+      if (error) throw error;
+      if (!data?.id || !data?.pin) throw new Error("Nepodařilo se připojit k veřejné místnosti.");
+      const pin = String(data.pin);
+      window.sessionStorage.setItem("shadowquiz-session", JSON.stringify({
+        role: "player",
+        pin,
+        roomType: "public",
+        playerId: data.id,
+        nickname: nickname.trim(),
+      }));
+      router.push(`/room/${pin}`);
+    } catch (error) {
+      console.error(error);
+      setErrorMessage(error instanceof Error ? error.message : "Připojení do veřejné místnosti se nezdařilo.");
+      void loadPublicRooms();
     } finally {
       setLoading(false);
     }
@@ -711,6 +784,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
       window.sessionStorage.setItem("shadowquiz-session", JSON.stringify({
         role: "player",
         pin: playerPin,
+        roomType: "private",
         playerId: data.id,
         nickname: nickname.trim(),
       }));
@@ -824,7 +898,25 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     }
   }
 
-  function backToHome() {
+  async function backToHome() {
+    // Nejdřív uvolníme hráče v databázi. Hostitelův odchod ukončí celou místnost.
+    const leavingPin = roomPin || (joined ? playerPin : "");
+    const leavingPlayerId = roomPin ? hostPlayerId : (joined ? playerId : "");
+
+    if (leavingPin && leavingPlayerId) {
+      try {
+        const { error } = await supabase.rpc("leave_room", {
+          p_pin: leavingPin,
+          p_player_id: leavingPlayerId,
+        });
+        if (error) throw error;
+      } catch (error) {
+        console.error("Odchod z místnosti:", error);
+        setErrorMessage("Odchod z místnosti se nepodařil. Zkus to prosím znovu.");
+        return;
+      }
+    }
+
     window.sessionStorage.removeItem("shadowquiz-session");
     setRoomPin("");
     setHostNickname("");
@@ -870,12 +962,8 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
 
     return (
       <div className="sq-live-question mt-8 rounded-2xl border border-cyan-400/30 bg-white/5 p-5 md:p-8">
-        <div className="sq-question-hud">
-          <div className="sq-question-count">
-            <span className="sq-hud-kicker">OTÁZKA</span>
-            <strong>{question.question_number}<i>/</i>10</strong>
-          </div>
-
+        <div className="sq-question-main-row">
+          <div className="sq-question-timer-side">
           <div
             className={`sq-timer-ring ${remaining <= 5 ? "sq-timer-danger" : ""}`}
             role="timer"
@@ -900,39 +988,26 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               <span className="sq-timer-ring-unit">SEKUND</span>
             </div>
           </div>
+          </div>
 
-          <div className="sq-live-status">
-            {selectedAnswer !== null ? "ODPOVĚĎ ODESLÁNA" : "VYBER ODPOVĚĎ"}
+          <h2 className="sq-live-question-title">
+            {question.question_text}
+          </h2>
+
+          <div className="sq-question-count-side">
+          <div className="sq-question-count">
+            <span className="sq-hud-kicker">OTÁZKA</span>
+            <strong>{question.question_number}<i>/</i>10</strong>
+          </div>
           </div>
         </div>
 
-        <h2 className="sq-live-question-title">
-          {question.question_text}
-        </h2>
+        <div className="sq-live-status">
+          {selectedAnswer !== null ? "ODPOVĚĎ ODESLÁNA" : "VYBER ODPOVĚĎ"}
+        </div>
 
-        <section
-          className="sq-hints-panel"
-          style={{
-            marginTop: 28,
-            padding: "20px",
-            borderRadius: 22,
-            border: "1px solid rgba(112, 150, 205, .22)",
-            background: "linear-gradient(145deg, rgba(10,18,36,.98), rgba(4,8,19,.96))",
-            boxShadow: "0 18px 55px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.04)",
-            textAlign: "left",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-            <div>
-              <div style={{ color: "#67e8f9", fontSize: 10, fontWeight: 900, letterSpacing: ".25em" }}>SHADOWQUIZ · TAKTICKÁ VÝHODA</div>
-              <h3 style={{ margin: "5px 0 0", color: "#fff", fontSize: 19, fontWeight: 950, letterSpacing: ".04em" }}>VYBER SI NÁPOVĚDU</h3>
-            </div>
-            <span style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, background: "rgba(255,255,255,.05)", padding: "7px 12px", color: "#b8c5d8", fontSize: 10, fontWeight: 800, letterSpacing: ".1em" }}>
-              1× OD KAŽDÉHO DRUHU
-            </span>
-          </div>
-
-          <div className="sq-hint-cards-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+        <section className="sq-hints-panel" aria-label="Herní nápovědy">
+          <div className="sq-hint-cards-grid">
             {([
               { type: "5050" as const, icon: "½", title: "50 : 50", desc: "Zůstanou dvě možnosti. Jedna je správná.", color: "#22d3ee", bg: "rgba(8,145,178,.13)", border: "rgba(34,211,238,.32)", used: hintUsage.used_5050, busy: "AKTIVUJI…" },
               { type: "small" as const, icon: "💡", title: "Malá nápověda", desc: "Dostaneš drobnou radu, která tě navede.", color: "#fbbf24", bg: "rgba(180,83,9,.13)", border: "rgba(251,191,36,.32)", used: hintUsage.used_small, busy: "PŘIPRAVUJI…" },
@@ -945,47 +1020,22 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                   type="button"
                   onClick={() => useHint(hint.type)}
                   disabled={disabled}
+                  title={`${hint.title}${hint.used ? " – již použito" : ""}`}
+                  aria-label={`${hint.title}${hint.used ? " – již použito" : hintLoading === hint.type ? " – aktivuje se" : ""}`}
+                  className={`sq-hint-icon-button ${hint.used ? "is-used" : ""}`}
                   style={{
-                    appearance: "none",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "stretch",
-                    minWidth: 0,
-                    minHeight: 178,
-                    padding: "16px",
-                    borderRadius: 17,
-                    border: `1px solid ${hint.border}`,
-                    background: `linear-gradient(150deg, ${hint.bg}, rgba(8,13,27,.96) 78%)`,
-                    color: "#fff",
-                    textAlign: "left",
-                    cursor: disabled ? "not-allowed" : "pointer",
+                    borderColor: hint.border,
+                    background: `linear-gradient(145deg, ${hint.bg}, rgba(8,13,27,.96))`,
+                    color: hint.color,
                     opacity: disabled ? .48 : 1,
-                    boxShadow: "inset 0 1px 0 rgba(255,255,255,.06), 0 8px 24px rgba(0,0,0,.18)",
-                    transition: "transform .18s ease, border-color .18s ease, box-shadow .18s ease",
                   }}
                 >
-                  <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ display: "grid", placeItems: "center", width: 46, height: 46, flex: "0 0 46px", borderRadius: 13, border: `1px solid ${hint.border}`, background: hint.bg, color: hint.color, fontSize: 25, fontWeight: 900 }}>
-                      {hint.icon}
-                    </span>
-                    <span style={{ borderRadius: 999, padding: "5px 8px", background: hint.used ? "rgba(255,255,255,.08)" : hint.bg, color: hint.used ? "#9ca3af" : hint.color, fontSize: 9, lineHeight: 1.2, fontWeight: 900, letterSpacing: ".08em", whiteSpace: "nowrap" }}>
-                      {hint.used ? "VYČERPÁNO" : "PŘIPRAVENO"}
-                    </span>
-                  </span>
-                  <span style={{ display: "block", marginTop: 15, fontSize: 15, lineHeight: 1.25, fontWeight: 950 }}>{hint.title}</span>
-                  <span style={{ display: "block", minHeight: 38, marginTop: 7, color: "#aab6c9", fontSize: 11, lineHeight: 1.5 }}>{hint.desc}</span>
-                  <span style={{ display: "block", marginTop: "auto", paddingTop: 12, color: hint.color, fontSize: 10, fontWeight: 950, letterSpacing: ".12em" }}>
-                    {hintLoading === hint.type ? hint.busy : hint.used ? "JIŽ POUŽITO" : "AKTIVOVAT  ↗"}
-                  </span>
+                  <span className="sq-hint-icon-symbol" aria-hidden="true">{hint.icon}</span>
+                  <span className="sq-hint-used-indicator" aria-hidden="true">{hint.used ? "✓" : hintLoading === hint.type ? "…" : ""}</span>
                 </button>
               );
             })}
           </div>
-          <style jsx>{`
-            @media (max-width: 640px) {
-              .sq-hint-cards-grid { grid-template-columns: 1fr !important; }
-            }
-          `}</style>
         </section>
 
         {smallHintText && (
@@ -1481,7 +1531,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
 
         {screen === "create" && (
           <section className="sq-route-panel">
-            <div className="mb-6 text-left">
+            <div className="mb-5 text-left">
               <label htmlFor="hostNickname" className="mb-2 block text-sm font-bold text-gray-300">
                 👤 TVOJE JMÉNO VE HŘE
               </label>
@@ -1495,47 +1545,101 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 autoComplete="nickname"
                 className="sq-field"
               />
-              <p className="mt-2 text-xs text-gray-400">Toto jméno uvidí ostatní hráči i v konečném pořadí.</p>
             </div>
 
-            <p className="mb-5 text-left text-sm text-gray-400">Téma soutěže vyberete společně hlasováním v herní místnosti, až se připojí ostatní hráči.</p>
+            <div className="grid grid-cols-2 gap-3 mb-5 w-full">
+              <button type="button" onClick={() => setRoomType("public")}
+                className={`sq-category-card ${roomType === "public" ? "ring-2 ring-green-400" : ""}`}>
+                <span className="text-3xl">🌐</span>
+                <span className="font-black text-base">VEŘEJNÁ</span>
+              </button>
+              <button type="button" onClick={() => setRoomType("private")}
+                className={`sq-category-card ${roomType === "private" ? "ring-2 ring-cyan-400" : ""}`}>
+                <span className="text-3xl">🔒</span>
+                <span className="font-black text-base">SOUKROMÁ</span>
+              </button>
+            </div>
 
+            {roomType === "public" && (
+              <div className="mb-5 text-left">
+                <label htmlFor="roomName" className="mb-2 block text-sm font-bold text-gray-300">NÁZEV VEŘEJNÉ MÍSTNOSTI</label>
+                <input id="roomName" type="text" value={roomName}
+                  onChange={(e) => setRoomName(e.target.value.slice(0, 30))}
+                  placeholder="Např. Večerní kvíz" maxLength={30} className="sq-field" />
+                <p className="mt-2 text-xs text-gray-400">Místnost uvidí všichni hráči v seznamu veřejných her.</p>
+              </div>
+            )}
+
+            <p className="mb-5 text-left text-sm text-gray-400">Téma soutěže vyberete společně hlasováním v herní místnosti.</p>
             {errorMessage && <p className="mt-4 text-red-300 text-sm">{errorMessage}</p>}
-
-            <button type="button" onClick={createRoom} disabled={loading} className="sq-route-submit sq-route-submit-red">
-              {loading ? "VYTVÁŘÍM MÍSTNOST..." : "VYTVOŘIT HERNÍ MÍSTNOST"}
+            <button type="button" onClick={createRoom} disabled={loading || (roomType === "public" && roomName.trim().length < 3)} className="sq-route-submit sq-route-submit-red">
+              {loading ? "VYTVOŘÍM MÍSTNOST..." : roomType === "public" ? "VYTVOŘIT VEŘEJNOU MÍSTNOST" : "VYTVOŘIT SOUKROMOU MÍSTNOST"}
             </button>
             <button type="button" onClick={backToHome} className="sq-route-back">← ZPĚT NA ÚVOD</button>
           </section>
         )}
 
         {screen === "join" && (
-          <section className="sq-route-panel sq-join-panel">
-            <label className="sq-field-label" htmlFor="playerPin">ŠESTIMÍSTNÝ PIN MÍSTNOSTI</label>
-            <input
-              id="playerPin"
-              value={playerPin}
-              onChange={(e) => setPlayerPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="000000"
-              maxLength={6}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              className="sq-field sq-pin-field"
-            />
-            <label className="sq-field-label mt-5" htmlFor="nickname">TVOJE PŘEZDÍVKA</label>
-            <input
-              id="nickname"
-              value={nickname}
+          <section className="sq-route-panel sq-join-panel" style={{ width: "100%", maxWidth: "1100px", marginLeft: "auto", marginRight: "auto" }}>
+            <label className="sq-field-label" htmlFor="nickname">TVOJE PŘEZDÍVKA</label>
+            <input id="nickname" value={nickname}
               onChange={(e) => setNickname(e.target.value.slice(0, 20))}
-              placeholder="Jak ti máme říkat?"
-              maxLength={20}
-              autoComplete="nickname"
-              className="sq-field"
-            />
+              placeholder="Jak ti máme říkat?" maxLength={20}
+              autoComplete="nickname" className="sq-field" />
+
+            <div className="sq-join-columns mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
+              <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/55 p-4 text-left shadow-lg">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 className="text-base font-black text-white">🌐 VEŘEJNÉ MÍSTNOSTI</h2>
+                  <button type="button" onClick={() => void loadPublicRooms()} disabled={publicRoomsLoading}
+                    className="rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-400/20">
+                    {publicRoomsLoading ? "NAČÍTÁM…" : "↻ OBNOVIT"}
+                  </button>
+                </div>
+
+                {publicRooms.length === 0 ? (
+                  <div className="flex min-h-32 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-5 text-center text-sm text-gray-400">
+                    {publicRoomsLoading ? "Načítám veřejné místnosti…" : "Momentálně nejsou otevřené žádné veřejné místnosti."}
+                  </div>
+                ) : (
+                  <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
+                    {publicRooms.map((room) => (
+                      <div key={room.room_id} className="rounded-xl border border-cyan-400/20 bg-white/5 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-black text-white">{room.room_name}</h3>
+                          <span className="shrink-0 text-[10px] font-bold text-green-300">VEŘEJNÁ</span>
+                        </div>
+                        <p className="mt-1 text-xs text-gray-400">Hostitel: {room.host_name}</p>
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <span className="text-xs text-gray-300">♟ {room.player_count} hráčů</span>
+                          <button type="button" onClick={() => void joinPublicRoom(room)}
+                            disabled={loading || nickname.trim().length < 2}
+                            className="rounded-lg bg-gradient-to-r from-cyan-700 to-blue-700 px-3 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
+                            {loading ? "PŘIPOJUJI…" : "PŘIPOJIT SE"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-amber-400/20 bg-slate-950/55 p-4 text-left shadow-lg">
+                <h2 className="mb-4 text-base font-black text-white">🔒 SOUKROMÁ MÍSTNOST</h2>
+                <label className="sq-field-label" htmlFor="playerPin">ŠESTIMÍSTNÝ PIN MÍSTNOSTI</label>
+                <input id="playerPin" value={playerPin}
+                  onChange={(e) => setPlayerPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="000000" maxLength={6} inputMode="numeric"
+                  autoComplete="one-time-code" className="sq-field sq-pin-field" />
+                <button type="button" onClick={joinRoom} disabled={loading || nickname.trim().length < 2 || playerPin.length !== 6}
+                  className="sq-route-submit sq-route-submit-blue">
+                  {loading ? "PŘIPOJUJI…" : "PŘIPOJIT SE PŘES PIN"}
+                </button>
+                <p className="mt-3 text-xs text-gray-500">Soukromou místnost otevřeš pomocí PINu od hostitele.</p>
+              </div>
+            </div>
+
             {errorMessage && <p className="mt-4 text-red-300 text-sm">{errorMessage}</p>}
-            <button type="button" onClick={joinRoom} disabled={loading} className="sq-route-submit sq-route-submit-blue">
-              {loading ? "PŘIPOJUJI..." : "PŘIPOJIT SE DO HRY"}
-            </button>
             <button type="button" onClick={backToHome} className="sq-route-back">← ZPĚT NA ÚVOD</button>
           </section>
         )}
@@ -1553,15 +1657,15 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               </div>
             ) : roomPin ? (
               <>
-                {gameStatus !== "playing" && (
+                {activeRoomType === "private" && gameStatus !== "playing" && !voteStatus?.vote_started && !voteStatus?.vote_finished && (
                   <>
-                    <div className="text-cyan-300 tracking-[0.25em] text-xs font-black">HERNÍ MÍSTNOST · PIN</div>
+                    <div className="sq-room-pin-label">PIN MÍSTNOSTI:</div>
                     <div className="sq-room-pin">{roomPin}</div>
                   </>
                 )}
                 {gameStatus === "waiting" && (
                   <>
-                    <p className="text-gray-300">Sdílej PIN se svými přáteli a počkej, až se připojí.</p>
+                    
                     <div className="sq-players-panel mt-7">
                       <div className="sq-players-header">
                         <div className="sq-players-heading">
@@ -1571,7 +1675,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                             <h2 className="sq-players-title">PŘIPOJENÍ HRÁČI</h2>
                           </div>
                         </div>
-                        <span className="sq-players-count"><strong>{players.length}</strong><i>/</i>8 <small>HRÁČŮ</small></span>
+                        <span className="sq-players-count"><strong>{players.length}</strong><i>/</i><small>HRÁČI</small></span>
                       </div>
                       {players.length === 0 ? (
                         <div className="sq-players-empty">
@@ -1595,15 +1699,15 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                     {renderCategoryVoting()}
                   </>
                 )}
-                {gameStatus === "playing" && <><div className="sq-player-role">HOSTITEL</div>{renderQuestion()}</>}
+                {gameStatus === "playing" && renderQuestion()}
                 {gameStatus === "finished" && renderResults()}
                 {errorMessage && <p className="mt-4 text-red-300">{errorMessage}</p>}
               </>
             ) : (
               <>
-                {gameStatus !== "playing" && (
+                {activeRoomType === "private" && gameStatus !== "playing" && !voteStatus?.vote_started && !voteStatus?.vote_finished && (
                   <>
-                    <div className="text-cyan-300 tracking-[0.25em] text-xs font-black">PŘIPOJENO K MÍSTNOSTI</div>
+                    <div className="sq-room-pin-label">PIN MÍSTNOSTI:</div>
                     <div className="sq-room-pin">{playerPin}</div>
                   </>
                 )}
@@ -1622,7 +1726,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                             <h2 className="sq-players-title">HRÁČI V MÍSTNOSTI</h2>
                           </div>
                         </div>
-                        <span className="sq-players-count"><strong>{players.length}</strong><i>/</i>8 <small>HRÁČŮ</small></span>
+                        <span className="sq-players-count"><strong>{players.length}</strong><i>/</i><small>HRÁČI</small></span>
                       </div>
                       <div className="sq-players-list">
                         {players.map((player, index) => (
