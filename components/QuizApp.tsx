@@ -131,6 +131,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     useState<RoomState["status"]>("waiting");
 
   const [question, setQuestion] = useState<Question | null>(null);
+  const [questionTransitioning, setQuestionTransitioning] = useState(false);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
   const [remaining, setRemaining] = useState(30);
@@ -596,6 +597,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   useEffect(() => {
     if (!question?.id) return;
 
+    setQuestionTransitioning(false);
     setSelectedAnswer(null);
     setAnswerResult(null);
     setQuestionResults(null);
@@ -637,8 +639,10 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   useEffect(() => {
     if (!canAutoAdvance || !question || !roomPin) return;
 
-    // Všichni odpověděli = okamžitý přechod. Jinak čekáme na konec limitu.
+    // Po odpovědi všech nebo po vypršení času nejdřív počkáme,
+    // až se načtou výsledky aktuální otázky. Pak je necháme 4 sekundy viditelné.
     if (!everyoneAnswered && remaining > 0) return;
+    if (questionResults?.question_id !== question.id) return;
 
     const questionId = question.id;
     if (advancingQuestionRef.current === questionId) return;
@@ -678,14 +682,19 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
           throw new Error("Databáze nepotvrdila přechod na další otázku.");
         }
 
-        setQuestion(null);
+        // Keep the current question visible while the next one is fetched.
+        // This avoids flashing an empty screen with only the back button visible.
+        setQuestionTransitioning(true);
         setSelectedAnswer(null);
         setAnswerResult(null);
         setQuestionResults(null);
         setProgress({ total: 0, answered: 0 });
 
-        await loadRoomState(roomPin);
-        await loadPlayers(roomPin);
+        await Promise.all([
+          loadQuestion(roomPin),
+          loadRoomState(roomPin),
+          loadPlayers(roomPin),
+        ]);
       } catch (error) {
         console.error("Automatický přechod:", error);
         if (!cancelled) {
@@ -695,13 +704,14 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               : "Nepodařilo se automaticky přejít na další otázku."
           );
           advancingQuestionRef.current = null;
+          setQuestionTransitioning(false);
         }
       } finally {
-        // Uvolníme globální loading i tehdy, když se effect při načtení
-        // nové otázky uklidí. Jinak zůstanou odpovědi hostitele zakázané.
+        // Always release the UI lock, even if this effect is cleaned up
+        // because the newly loaded question changed its dependencies.
         setLoading(false);
       }
-    }, 250);
+    }, 4000);
 
     return () => {
       cancelled = true;
@@ -710,11 +720,13 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   }, [
     canAutoAdvance,
     question?.id,
+    questionResults?.question_id,
     roomPin,
     remaining,
     everyoneAnswered,
     loadRoomState,
     loadPlayers,
+    loadQuestion,
   ]);
 
   async function createRoom() {
@@ -1036,7 +1048,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
       (remaining === 0 && questionResults?.question_id === question.id);
 
     return (
-      <div className="sq-live-question mt-8 rounded-2xl border border-cyan-400/30 bg-white/5 p-5 md:p-8">
+      <div className="sq-live-question relative mt-8 overflow-hidden rounded-2xl border border-cyan-400/30 bg-white/5 p-5 md:p-8">
         <div className="sq-question-main-row">
           <div className="sq-question-timer-side">
           <div
@@ -1077,8 +1089,19 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
           </div>
         </div>
 
-        <div className="sq-live-status">
-          {selectedAnswer !== null ? "ODPOVĚĎ ODESLÁNA" : "VYBER ODPOVĚĎ"}
+        <div className={`sq-live-status ${selectedAnswer !== null ? "is-answered" : ""}`}>
+          <span className="sq-live-status-indicator" aria-hidden="true" />
+          {selectedAnswer !== null ? "ODPOVĚĎ ULOŽENA · ČEKÁME NA VYHODNOCENÍ" : "VYBER SVOU ODPOVĚĎ"}
+        </div>
+
+        <div className="sq-answer-progress" aria-live="polite">
+          <div className="sq-answer-progress-copy">
+            <span className="sq-answer-progress-label">ODPOVĚDĚLO</span>
+            <strong>{progress.answered} <i>/</i> {progress.total || players.length}</strong>
+          </div>
+          <div className="sq-answer-progress-track" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, ((progress.answered || 0) / Math.max(1, progress.total || players.length)) * 100)}%` }} />
+          </div>
         </div>
 
         <section className="sq-hints-panel" aria-label="Herní nápovědy">
@@ -1237,37 +1260,25 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 loading
               }
               onClick={() => submitAnswer(index)}
-              className={`${COLORS[index]} ${index % 2 === 0 ? "sq-answer-blue" : "sq-answer-red"} ${
-                selectedAnswer === index ? "ring-4 ring-white" : ""
+              className={`${COLORS[index]} ${index % 2 === 0 ? "sq-answer-blue" : "sq-answer-red"} sq-answer-choice ${
+                selectedAnswer === index ? "is-selected" : selectedAnswer !== null ? "is-unselected" : ""
               } ${
-                questionResults?.question_id === question.id &&
-                questionResults.correct_index === index
-                  ? "ring-4 ring-green-300"
-                  : ""
+                showAnswerFeedback && questionResults?.question_id === question.id && questionResults.correct_index === index
+                  ? "is-correct"
+                  : showAnswerFeedback && selectedAnswer === index && resolvedCorrect === false
+                    ? "is-wrong"
+                    : ""
               } rounded-xl p-5 text-white font-black text-lg md:text-xl min-h-20 disabled:opacity-70 disabled:cursor-default transition`}
+              aria-pressed={selectedAnswer === index}
             >
-              <span className="block text-xs opacity-75 mb-1">
-                ODPOVĚĎ {String.fromCharCode(65 + index)}
+              <span className="sq-answer-choice-content">
+                <span className="sq-answer-choice-text" style={{ fontSize: "clamp(1.3rem, 1.8vw, 1.65rem)", lineHeight: 1.4 }}>
+                  <strong>{String.fromCharCode(65 + index)}:</strong> {option}
+                </span>
+                {selectedAnswer === index && !showAnswerFeedback && <span className="sq-answer-choice-mark" aria-label="Vybráno">✓</span>}
+                {showAnswerFeedback && questionResults?.question_id === question.id && questionResults.correct_index === index && <span className="sq-answer-choice-mark" aria-label="Správná odpověď">✓</span>}
+                {showAnswerFeedback && selectedAnswer === index && resolvedCorrect === false && <span className="sq-answer-choice-mark" aria-label="Špatná odpověď">×</span>}
               </span>
-              {option}
-              {questionResults?.question_id === question.id && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {questionResults.players
-                    .filter((player) => player.answer_index === index)
-                    .map((player) => (
-                      <span
-                        key={player.id}
-                        className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                          player.is_correct
-                            ? "bg-green-500/25 text-green-100"
-                            : "bg-red-500/25 text-red-100"
-                        }`}
-                      >
-                        {player.avatar || "🎮"} {player.nickname}
-                      </span>
-                    ))}
-                </div>
-              )}
             </button>
             )
           ))}
@@ -1401,6 +1412,16 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
 
         {errorMessage && (
           <p className="mt-4 text-red-400">{errorMessage}</p>
+        )}
+        {questionTransitioning && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl border border-cyan-300/20 bg-slate-950/85 px-6 text-center backdrop-blur-md">
+            <div className="animate-pulse">
+              <div className="text-4xl">⚡</div>
+              <p className="mt-3 text-xs font-black tracking-[0.3em] text-cyan-300">SHADOWQUIZ</p>
+              <p className="mt-2 text-xl font-black text-white">PŘIPRAVUJEME DALŠÍ OTÁZKU</p>
+              <p className="mt-2 text-sm text-slate-300">Ještě okamžik…</p>
+            </div>
+          </div>
         )}
       </div>
     );
