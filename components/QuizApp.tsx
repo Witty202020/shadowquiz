@@ -599,6 +599,8 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     setSelectedAnswer(null);
     setAnswerResult(null);
     setQuestionResults(null);
+    // Progress from the previous question must not trigger an early advance.
+    setProgress({ total: 0, answered: 0 });
     setHiddenAnswerIndices([]);
     setSmallHintText("");
     setAudienceVotes([]);
@@ -630,13 +632,12 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   const canAutoAdvance =
     isHost &&
     gameStatus === "playing" &&
-    Boolean(question) &&
-    questionResults?.question_id === question?.id;
+    Boolean(question);
 
   useEffect(() => {
     if (!canAutoAdvance || !question || !roomPin) return;
 
-    // Pokud někdo ještě neodpověděl, nespouštíme RPC před koncem limitu.
+    // Všichni odpověděli = okamžitý přechod. Jinak čekáme na konec limitu.
     if (!everyoneAnswered && remaining > 0) return;
 
     const questionId = question.id;
@@ -696,9 +697,11 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
           advancingQuestionRef.current = null;
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        // Uvolníme globální loading i tehdy, když se effect při načtení
+        // nové otázky uklidí. Jinak zůstanou odpovědi hostitele zakázané.
+        setLoading(false);
       }
-    }, 3000);
+    }, 250);
 
     return () => {
       cancelled = true;
