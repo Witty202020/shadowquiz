@@ -1202,7 +1202,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 loading
               }
               onClick={() => submitAnswer(index)}
-              className={`${COLORS[index]} ${
+              className={`${COLORS[index]} ${index % 2 === 0 ? "sq-answer-blue" : "sq-answer-red"} ${
                 selectedAnswer === index ? "ring-4 ring-white" : ""
               } ${
                 questionResults?.question_id === question.id &&
