@@ -4695,3 +4695,267 @@ button, input, select, textarea {
   -webkit-text-fill-color: #ffffff !important;
   opacity: 1 !important;
 }
+
+
+
+/* ==========================================================
+   SHADOWQUIZ — WIDE DESKTOP GAME LAYOUT
+   Širší herní prostor a výsledky bez zbytečně úzkého sloupce.
+   Mobilní a tabletové rozložení zůstává beze změny.
+   ========================================================== */
+
+@media (min-width: 1100px) {
+  /* Využij šířku monitoru místo původního úzkého 1160px wrapperu. */
+  .sq-shell > .relative {
+    width: min(96vw, 1800px) !important;
+    max-width: 1800px !important;
+    margin-inline: auto !important;
+  }
+
+  /* Herní místnost může využít širší plochu. */
+  .sq-shell .sq-room-panel {
+    width: min(100%, 1600px) !important;
+    max-width: 1600px !important;
+    margin-inline: auto !important;
+  }
+
+  /* Konečné výsledky – hlavní panel přes větší část obrazovky. */
+  .sq-shell .sq-results-cinematic {
+    width: min(100%, 1500px) !important;
+    max-width: 1500px !important;
+    margin-inline: auto !important;
+    padding: clamp(1.25rem, 2vw, 2.25rem) !important;
+  }
+
+  .sq-shell .sq-results-cinematic .sq-results-heading {
+    margin-bottom: clamp(.85rem, 1.8vh, 1.5rem) !important;
+  }
+
+  .sq-shell .sq-results-cinematic .sq-results-trophy {
+    width: clamp(3.6rem, 5vw, 5rem) !important;
+    height: clamp(3.6rem, 5vw, 5rem) !important;
+    margin: .35rem 0 .25rem !important;
+    font-size: clamp(2rem, 3vw, 2.8rem) !important;
+  }
+
+  /* Dva vítězné stupínky budou širší, ne namačkané uprostřed. */
+  .sq-shell .sq-podium-count-2 {
+    width: min(100%, 900px) !important;
+    max-width: 900px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: clamp(1rem, 2vw, 1.8rem) !important;
+    margin-inline: auto !important;
+  }
+
+  .sq-shell .sq-podium-card {
+    min-height: 10.5rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .sq-shell .sq-results-table-wrap {
+    width: min(100%, 1000px);
+    margin-inline: auto;
+  }
+}
+
+/* Menší notebooky: rozšířit obsah, ale ponechat bezpečné okraje. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .sq-shell > .relative {
+    width: min(96vw, 1040px) !important;
+    max-width: 1040px !important;
+  }
+
+  .sq-shell .sq-results-cinematic {
+    width: min(100%, 1000px) !important;
+    max-width: 1000px !important;
+  }
+}
+
+
+/* SHADOWQUIZ — herní místnost bez horního brand headeru */
+.sq-room-screen .sq-brand {
+  display: none !important;
+}
+
+.sq-room-screen {
+  padding-top: clamp(0.5rem, 1.5vh, 1rem) !important;
+  padding-bottom: clamp(0.5rem, 1.5vh, 1rem) !important;
+}
+
+.sq-room-screen > .relative {
+  margin-block: 0 !important;
+}
+
+
+
+/* ==========================================================
+   SHADOWQUIZ — RESPONSIVE ARENA LAYOUT
+   Desktop: wide. Tablet/mobile: fluid and device-adaptive.
+   ========================================================== */
+
+/* Room header is hidden only inside the live room, reclaiming
+   vertical space without changing home/create/join screens. */
+.sq-room-screen .sq-brand {
+  display: none !important;
+}
+
+.sq-room-screen {
+  width: 100%;
+  min-height: 100svh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  padding: clamp(.5rem, 1.2vw, 1.25rem) !important;
+}
+
+.sq-room-screen > .relative {
+  width: min(96vw, 1780px) !important;
+  max-width: 1780px !important;
+  margin-inline: auto !important;
+  padding: clamp(.5rem, 1.2vw, 1.25rem) !important;
+}
+
+.sq-room-panel {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-inline: auto !important;
+  box-sizing: border-box !important;
+}
+
+.sq-room-panel *,
+.sq-room-screen * {
+  min-width: 0;
+}
+
+.sq-live-question {
+  width: 100%;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.sq-answer-grid {
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: clamp(.65rem, 1.2vw, 1.15rem) !important;
+}
+
+.sq-answer-grid > button {
+  min-width: 0 !important;
+  overflow-wrap: anywhere;
+}
+
+/* Large desktop monitors */
+@media (min-width: 1400px) {
+  .sq-room-screen > .relative {
+    width: min(96vw, 1780px) !important;
+  }
+
+  .sq-room-panel {
+    padding: clamp(1.25rem, 2vw, 2.4rem) !important;
+  }
+
+  .sq-live-question {
+    padding: clamp(1.25rem, 2vw, 2.25rem) !important;
+  }
+
+  .sq-answer-grid > button {
+    min-height: clamp(5.2rem, 7vh, 7rem) !important;
+    font-size: clamp(1rem, 1.2vw, 1.35rem) !important;
+  }
+}
+
+/* Laptop and landscape tablet */
+@media (min-width: 761px) and (max-width: 1399px) {
+  .sq-room-screen {
+    padding: .65rem !important;
+  }
+
+  .sq-room-screen > .relative {
+    width: min(97vw, 1240px) !important;
+    padding: .65rem !important;
+  }
+
+  .sq-room-panel {
+    padding: clamp(1rem, 2vw, 1.5rem) !important;
+  }
+}
+
+/* Portrait tablets and phones */
+@media (max-width: 760px) {
+  .sq-room-screen {
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding: .5rem !important;
+    align-items: flex-start !important;
+  }
+
+  .sq-room-screen > .relative {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: .35rem !important;
+  }
+
+  .sq-room-panel {
+    width: 100% !important;
+    padding: clamp(.85rem, 3vw, 1.25rem) !important;
+    border-radius: .9rem !important;
+  }
+
+  .sq-live-question {
+    padding: clamp(.8rem, 2.8vw, 1.25rem) !important;
+  }
+
+  .sq-answer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: .55rem !important;
+  }
+
+  .sq-answer-grid > button {
+    min-height: 4.7rem !important;
+    padding: .7rem .55rem !important;
+    font-size: clamp(.82rem, 2.1vw, 1rem) !important;
+  }
+
+  .sq-results-cinematic {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .sq-results-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Narrow phones */
+@media (max-width: 480px) {
+  .sq-room-screen > .relative {
+    padding: .15rem !important;
+  }
+
+  .sq-room-panel {
+    padding: .75rem !important;
+  }
+
+  .sq-live-question {
+    padding: .7rem !important;
+  }
+
+  .sq-answer-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .5rem !important;
+  }
+
+  .sq-answer-grid > button {
+    min-height: 3.8rem !important;
+    padding: .7rem .8rem !important;
+    font-size: .94rem !important;
+  }
+}
+
+/* Prevent sideways scrolling and fixed-background glitches on touch devices. */
+@media (hover: none) and (pointer: coarse) {
+  .sq-room-screen {
+    background-attachment: scroll !important;
+  }
+}
