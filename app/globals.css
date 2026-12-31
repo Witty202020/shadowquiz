@@ -5911,3 +5911,381 @@ button, input, select, textarea {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
+
+
+/* ==========================================================
+   SHADOWQUIZ — FINAL RESPONSIVE LAYOUT
+   Fluid sizing for phones, tablets, laptops and large screens.
+   Existing gameplay logic and visual theme are preserved.
+   ========================================================== */
+
+:root {
+  --sq-page-gutter: clamp(12px, 2.2vw, 36px);
+  --sq-panel-gutter: clamp(12px, 2vw, 30px);
+}
+
+html, body {
+  max-width: 100%;
+  min-width: 320px;
+  overflow-x: clip;
+}
+
+body { min-height: 100dvh; }
+
+.sq-shell,
+.sq-poster-page {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding-left: max(var(--sq-page-gutter), env(safe-area-inset-left)) !important;
+  padding-right: max(var(--sq-page-gutter), env(safe-area-inset-right)) !important;
+  padding-bottom: max(18px, env(safe-area-inset-bottom)) !important;
+}
+
+.sq-shell > .relative {
+  width: min(100%, 1500px) !important;
+  max-width: 1500px !important;
+  min-width: 0 !important;
+}
+
+.sq-room-screen > .relative {
+  width: min(100%, 1500px) !important;
+  max-width: 1500px !important;
+}
+
+.sq-route-panel,
+.sq-room-panel,
+.sq-live-question,
+.sq-results-cinematic,
+.sq-players-panel,
+.sq-voting-panel,
+.sq-join-columns,
+.sq-lobby-card {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+.sq-route-panel {
+  padding: clamp(14px, 2.1vw, 32px) !important;
+}
+
+.sq-live-question-title,
+.sq-route-title,
+.sq-room-panel,
+.sq-lobby-card,
+.sq-results-cinematic {
+  overflow-wrap: anywhere;
+}
+
+.sq-home-actions {
+  width: min(100%, 68rem) !important;
+}
+
+.sq-answer-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+.sq-answer-grid > button {
+  min-width: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
+.sq-results-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Large monitors */
+@media (min-width: 1600px) {
+  .sq-shell > .relative,
+  .sq-room-screen > .relative {
+    width: min(94vw, 1640px) !important;
+    max-width: 1640px !important;
+  }
+  .sq-room-panel { padding: clamp(24px, 2vw, 38px) !important; }
+  .sq-live-question { padding: clamp(22px, 2vw, 34px) !important; }
+}
+
+/* Laptop and compact desktop */
+@media (min-width: 901px) and (max-width: 1199px) {
+  .sq-shell > .relative,
+  .sq-room-screen > .relative {
+    width: min(96%, 1120px) !important;
+  }
+  .sq-route-panel { padding: clamp(16px, 2vw, 24px) !important; }
+}
+
+/* Tablets and landscape phones */
+@media (min-width: 601px) and (max-width: 900px) {
+  .sq-shell,
+  .sq-poster-page {
+    padding-left: max(16px, env(safe-area-inset-left)) !important;
+    padding-right: max(16px, env(safe-area-inset-right)) !important;
+  }
+  .sq-shell > .relative,
+  .sq-room-screen > .relative {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .sq-brand { margin-bottom: 18px !important; }
+  .sq-logo { font-size: clamp(3.2rem, 8vw, 5.2rem) !important; }
+  .sq-route-panel { padding: 18px !important; }
+  .sq-join-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  .sq-lobby-card { padding: 14px !important; }
+  .sq-question-main-row {
+    grid-template-columns: 64px minmax(0, 1fr) 64px !important;
+  }
+  .sq-live-question-title {
+    font-size: clamp(1rem, 2.3vw, 1.4rem) !important;
+  }
+}
+
+/* Phones */
+@media (max-width: 600px) {
+  .sq-shell,
+  .sq-poster-page {
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    padding-top: max(12px, env(safe-area-inset-top)) !important;
+    padding-left: max(10px, env(safe-area-inset-left)) !important;
+    padding-right: max(10px, env(safe-area-inset-right)) !important;
+    padding-bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .sq-shell > .relative,
+  .sq-room-screen > .relative {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .sq-brand {
+    margin-bottom: 12px !important;
+  }
+  .sq-brand-kicker {
+    font-size: .5rem !important;
+    letter-spacing: .14em !important;
+  }
+  .sq-logo {
+    font-size: clamp(2.6rem, 12vw, 4rem) !important;
+  }
+  .sq-byline {
+    font-size: .43rem !important;
+    letter-spacing: .08em !important;
+  }
+  .sq-route-title {
+    margin: .55rem 0 .35rem !important;
+    font-size: clamp(1.05rem, 5vw, 1.45rem) !important;
+    line-height: 1.2 !important;
+  }
+  .sq-hero-copy {
+    margin-top: .35rem !important;
+    font-size: .82rem !important;
+    line-height: 1.45 !important;
+  }
+
+  .sq-route-panel,
+  .sq-room-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-top: 12px !important;
+    padding: 12px !important;
+    border-radius: 15px !important;
+  }
+
+  .sq-route-panel label,
+  .sq-field-label {
+    font-size: .65rem !important;
+  }
+  .sq-field {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding: 10px 12px !important;
+    font-size: 16px !important; /* prevents iOS Safari auto-zoom */
+  }
+
+  .sq-create-room-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .sq-create-game-modes {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .sq-create-choice,
+  .sq-mode-choice {
+    min-width: 0 !important;
+    padding: 8px 4px !important;
+  }
+  .sq-mode-choice .font-black {
+    font-size: clamp(8px, 2.5vw, 10px) !important;
+    white-space: normal !important;
+  }
+  .sq-mode-count { font-size: 7px !important; }
+
+  .sq-route-submit {
+    width: 100% !important;
+    min-height: 46px !important;
+    padding: 11px 12px !important;
+    font-size: .72rem !important;
+  }
+  .sq-route-back {
+    min-height: 42px !important;
+  }
+
+  .sq-home-actions {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    margin-top: 18px !important;
+  }
+  .sq-home-button {
+    width: 100% !important;
+    min-height: 76px !important;
+  }
+  .sq-home-features {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 8px 12px !important;
+  }
+  .sq-home-discord {
+    width: 100% !important;
+  }
+
+  .sq-join-columns {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    margin-top: 14px !important;
+  }
+  .sq-lobby-card {
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 12px !important;
+  }
+  .sq-public-lobby-card .max-h-80 {
+    max-height: min(36dvh, 280px) !important;
+  }
+
+  .sq-room-pin {
+    font-size: clamp(1.4rem, 8vw, 2rem) !important;
+    letter-spacing: .12em !important;
+  }
+  .sq-players-panel,
+  .sq-voting-panel {
+    margin-top: 12px !important;
+    padding: 12px !important;
+  }
+  .sq-players-title { font-size: .9rem !important; }
+  .sq-player-row {
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+  .sq-player-name {
+    min-width: 0 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .sq-live-question {
+    width: 100% !important;
+    margin-top: 8px !important;
+    padding: 11px !important;
+    border-radius: 14px !important;
+  }
+  .sq-question-main-row {
+    grid-template-columns: 48px minmax(0, 1fr) 50px !important;
+    gap: 6px !important;
+  }
+  .sq-question-timer-side .sq-timer-ring,
+  .sq-question-timer-side .sq-timer-ring-svg {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+  }
+  .sq-live-question-title {
+    min-width: 0 !important;
+    padding: 8px 5px !important;
+    font-size: clamp(.82rem, 3.5vw, 1rem) !important;
+    line-height: 1.2 !important;
+  }
+
+  .sq-answer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .sq-answer-grid > button {
+    min-height: clamp(66px, 17vw, 88px) !important;
+    padding: 9px 6px !important;
+    font-size: clamp(.72rem, 3vw, .9rem) !important;
+    line-height: 1.25 !important;
+  }
+
+  .sq-hint-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .sq-hint-icon-button {
+    min-height: 46px !important;
+    height: 46px !important;
+  }
+  .sq-hint-icon-symbol { font-size: 21px !important; }
+
+  .sq-results-cinematic {
+    width: 100% !important;
+    padding: 12px !important;
+  }
+  .sq-results-table-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Very narrow phones */
+@media (max-width: 380px) {
+  .sq-shell,
+  .sq-poster-page {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .sq-route-panel,
+  .sq-room-panel { padding: 10px !important; }
+  .sq-answer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .sq-answer-grid > button {
+    min-height: 62px !important;
+    padding: 7px 4px !important;
+    font-size: .72rem !important;
+  }
+  .sq-create-game-modes { gap: 4px !important; }
+  .sq-mode-choice .font-black { font-size: 8px !important; }
+}
+
+/* Landscape mobile: use the available width without forcing desktop-sized cards. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sq-shell,
+  .sq-poster-page {
+    align-items: flex-start !important;
+    padding-top: max(8px, env(safe-area-inset-top)) !important;
+  }
+  .sq-brand { margin-bottom: 8px !important; }
+  .sq-logo { font-size: clamp(2rem, 6vw, 3.2rem) !important; }
+  .sq-route-title { margin-top: .35rem !important; }
+  .sq-route-panel { margin-top: 8px !important; }
+}
+
+/* Keep controls usable for touch, keyboard and reduced-motion preferences. */
+@media (hover: none) {
+  .sq-home-button:hover,
+  .sq-category-card:hover,
+  .sq-answer-grid > button:hover {
+    transform: none !important;
+  }
+}
