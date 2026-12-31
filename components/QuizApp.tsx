@@ -64,10 +64,10 @@ type QuestionResults = {
 };
 
 const COLORS = [
-  "bg-red-500 hover:bg-red-400",
-  "bg-blue-500 hover:bg-blue-400",
-  "bg-yellow-500 hover:bg-yellow-400",
-  "bg-green-500 hover:bg-green-400",
+  "bg-gradient-to-br from-blue-500 via-blue-700 to-blue-950 border border-blue-300/40 hover:from-blue-400 hover:via-blue-600 hover:to-blue-900 shadow-[0_0_16px_rgba(30,120,255,0.18)]",
+  "bg-gradient-to-br from-red-500 via-red-700 to-red-950 border border-red-300/40 hover:from-red-400 hover:via-red-600 hover:to-red-900 shadow-[0_0_16px_rgba(255,55,75,0.18)]",
+  "bg-gradient-to-br from-blue-500 via-blue-700 to-blue-950 border border-blue-300/40 hover:from-blue-400 hover:via-blue-600 hover:to-blue-900 shadow-[0_0_16px_rgba(30,120,255,0.18)]",
+  "bg-gradient-to-br from-red-500 via-red-700 to-red-950 border border-red-300/40 hover:from-red-400 hover:via-red-600 hover:to-red-900 shadow-[0_0_16px_rgba(255,55,75,0.18)]",
 ];
 
 const CATEGORIES = [
@@ -98,6 +98,8 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   const [roomType, setRoomType] = useState<"public" | "private">("private");
   const [activeRoomType, setActiveRoomType] = useState<"public" | "private">("private");
   const [roomName, setRoomName] = useState("");
+  const [gameMode, setGameMode] = useState<"quick" | "classic" | "marathon">("classic");
+  const [questionLimit, setQuestionLimit] = useState(12);
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
   const [publicRoomsLoading, setPublicRoomsLoading] = useState(false);
   const [playerPin, setPlayerPin] = useState("");
@@ -196,6 +198,34 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   const isHost = Boolean(roomPin);
   const activePin = roomPin || (joined ? playerPin : "");
   const activePlayerId = isHost ? hostPlayerId : playerId;
+
+  // Host heartbeat: the database can detect a closed tab or lost connection.
+  useEffect(() => {
+    if (screen !== "room" || !roomPin || !hostPlayerId) return;
+
+    const sendHeartbeat = () => {
+      void supabase.rpc("touch_room", {
+        p_pin: roomPin,
+        p_player_id: hostPlayerId,
+      }).then(({ error }) => {
+        if (error) console.error("Heartbeat místnosti:", error);
+      });
+    };
+
+    sendHeartbeat();
+    const interval = window.setInterval(sendHeartbeat, 10000);
+
+    // Refresh/closing the tab must not silently restore this host session.
+    const clearHostSession = () => {
+      window.sessionStorage.removeItem("shadowquiz-session");
+    };
+    window.addEventListener("pagehide", clearHostSession);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("pagehide", clearHostSession);
+    };
+  }, [screen, roomPin, hostPlayerId]);
 
   const loadVoteStatus = useCallback(async (pin: string) => {
     const { data, error } = await supabase.rpc("get_category_vote_status", { p_pin: pin });
@@ -359,6 +389,13 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
 
     const state = data as RoomState;
     setGameStatus(state.status);
+
+    const { data: limitData, error: limitError } = await supabase.rpc("get_room_question_limit", {
+      p_pin: pin,
+    });
+    if (!limitError && typeof limitData === "number") {
+      setQuestionLimit(limitData);
+    }
   }, []);
 
   const loadQuestion = useCallback(async (pin: string) => {
@@ -666,6 +703,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
         p_category: "vseobecne",
         p_room_type: roomType,
         p_room_name: roomType === "public" ? roomName.trim() : null,
+        p_game_mode: gameMode,
       });
       if (error) throw error;
 
@@ -686,6 +724,8 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
         role: "host",
         pin,
         roomType,
+        gameMode,
+        questionLimit: gameMode === "quick" ? 5 : gameMode === "classic" ? 12 : 20,
         playerId: host.id,
         nickname: hostNickname.trim(),
       }));
@@ -997,7 +1037,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
           <div className="sq-question-count-side">
           <div className="sq-question-count">
             <span className="sq-hud-kicker">OTÁZKA</span>
-            <strong>{question.question_number}<i>/</i>10</strong>
+            <strong>{question.question_number}<i>/</i>{questionLimit}</strong>
           </div>
           </div>
         </div>
@@ -1454,7 +1494,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               className="sq-home-button"
               onClick={() => router.push("/create")}
             >
-              <span className="sq-home-button-icon" aria-hidden="true">♟+</span>
+              <span className="sq-home-button-art-wrap" aria-hidden="true"><img className="sq-home-button-art" src="/shadowquiz-create-art.png" alt="" /></span>
               <span className="sq-home-button-label">
                 VYTVOŘIT MÍSTNOST
                 <small>Založ vlastní soutěž</small>
@@ -1466,7 +1506,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               className="sq-home-button sq-home-button-blue"
               onClick={() => router.push("/join")}
             >
-              <span className="sq-home-button-icon" aria-hidden="true">♟♟</span>
+              <span className="sq-home-button-art-wrap" aria-hidden="true"><img className="sq-home-button-art" src="/shadowquiz-join-art.png" alt="" /></span>
               <span className="sq-home-button-label">
                 PŘIPOJIT SE DO HRY
                 <small>Zadej PIN a hraj s ostatními</small>
@@ -1525,7 +1565,6 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
           <div className="sq-byline"><span /> BY SHADOWCORE <span /> HERNÍ KOMUNITA</div>
           <h1 className="sq-route-title">{pageTitle}</h1>
           {screen === "create" && <p className="sq-hero-copy">Vytvoř novou soutěž, vyber kategorii a pozvi přátele.</p>}
-          {screen === "join" && <p className="sq-hero-copy">Zadej PIN místnosti, přidej svou přezdívku a zapoj se do hry.</p>}
           {screen === "room" && <p className="sq-hero-copy">Tvoje herní místnost ShadowQuiz.</p>}
         </header>
 
@@ -1547,14 +1586,16 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-5 w-full">
+            <div className="sq-create-room-types mb-4 w-full">
               <button type="button" onClick={() => setRoomType("public")}
-                className={`sq-category-card ${roomType === "public" ? "ring-2 ring-green-400" : ""}`}>
+                className={`sq-category-card sq-create-choice ${roomType === "public" ? "ring-2 ring-green-400" : ""}`}
+                data-tip="Veřejná místnost se zobrazí v seznamu a připojit se může kdokoliv.">
                 <span className="text-3xl">🌐</span>
                 <span className="font-black text-base">VEŘEJNÁ</span>
               </button>
               <button type="button" onClick={() => setRoomType("private")}
-                className={`sq-category-card ${roomType === "private" ? "ring-2 ring-cyan-400" : ""}`}>
+                className={`sq-category-card sq-create-choice ${roomType === "private" ? "ring-2 ring-cyan-400" : ""}`}
+                data-tip="Soukromá místnost je přístupná pouze hráčům se šestímístným PINem.">
                 <span className="text-3xl">🔒</span>
                 <span className="font-black text-base">SOUKROMÁ</span>
               </button>
@@ -1569,6 +1610,33 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 <p className="mt-2 text-xs text-gray-400">Místnost uvidí všichni hráči v seznamu veřejných her.</p>
               </div>
             )}
+
+            <div className="mb-5 text-left">
+              <h3 className="mb-3 text-sm font-black tracking-wide text-white">🎮 DÉLKA HRY</h3>
+              <div className="sq-create-game-modes">
+                <button type="button" onClick={() => setGameMode("quick")}
+                  className={`sq-category-card sq-create-choice sq-mode-choice ${gameMode === "quick" ? "ring-2 ring-cyan-300 bg-cyan-400/10" : ""}`}
+                  data-tip="Krátký a svižný kvíz na 5 otázek. Ideální, když si chcete rychle zahrát.">
+                  <span className="text-2xl">⚡</span>
+                  <span className="font-black">RYCHLOVKA</span>
+                  <span className="sq-mode-count">5 OTÁZEK</span>
+                </button>
+                <button type="button" onClick={() => setGameMode("classic")}
+                  className={`sq-category-card sq-create-choice sq-mode-choice ${gameMode === "classic" ? "ring-2 ring-emerald-300 bg-emerald-400/10" : ""}`}
+                  data-tip="Vyvážená hra na 12 otázek. Tak akorát dlouhý souboj pro všechny.">
+                  <span className="text-2xl">🎯</span>
+                  <span className="font-black">KLASIKA</span>
+                  <span className="sq-mode-count">12 OTÁZEK</span>
+                </button>
+                <button type="button" onClick={() => setGameMode("marathon")}
+                  className={`sq-category-card sq-create-choice sq-mode-choice ${gameMode === "marathon" ? "ring-2 ring-orange-300 bg-orange-400/10" : ""}`}
+                  data-tip="Dlouhý kvíz na 20 otázek pro ty, kteří chtějí pořádnou výzvu.">
+                  <span className="text-2xl">🔥</span>
+                  <span className="font-black">MARATON</span>
+                  <span className="sq-mode-count">20 OTÁZEK</span>
+                </button>
+              </div>
+            </div>
 
             <p className="mb-5 text-left text-sm text-gray-400">Téma soutěže vyberete společně hlasováním v herní místnosti.</p>
             {errorMessage && <p className="mt-4 text-red-300 text-sm">{errorMessage}</p>}
@@ -1588,12 +1656,17 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
               autoComplete="nickname" className="sq-field" />
 
             <div className="sq-join-columns mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
-              <div className="rounded-2xl border border-cyan-400/25 bg-slate-950/55 p-4 text-left shadow-lg">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <h2 className="text-base font-black text-white">🌐 VEŘEJNÉ MÍSTNOSTI</h2>
+              <div className="sq-lobby-card sq-public-lobby-card rounded-2xl border border-cyan-400/25 bg-slate-950/55 p-4 text-left shadow-lg">
+                <div className="sq-lobby-heading mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-black text-white">🌐 VEŘEJNÉ MÍSTNOSTI</h2>
+                    <p className="mt-1 text-[11px] text-slate-400">Vyber si hru a připoj se.</p>
+                  </div>
                   <button type="button" onClick={() => void loadPublicRooms()} disabled={publicRoomsLoading}
-                    className="rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-400/20">
-                    {publicRoomsLoading ? "NAČÍTÁM…" : "↻ OBNOVIT"}
+                    aria-label="Obnovit seznam veřejných místností"
+                    className={`sq-refresh-button ${publicRoomsLoading ? "is-loading" : ""}`}>
+                    <span className="sq-refresh-icon" aria-hidden="true">↻</span>
+                    <span>{publicRoomsLoading ? "NAČÍTÁM" : "OBNOVIT"}</span>
                   </button>
                 </div>
 
@@ -1624,7 +1697,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 )}
               </div>
 
-              <div className="rounded-2xl border border-amber-400/20 bg-slate-950/55 p-4 text-left shadow-lg">
+              <div className="sq-lobby-card sq-private-lobby-card rounded-2xl border border-amber-400/20 bg-slate-950/55 p-4 text-left shadow-lg">
                 <h2 className="mb-4 text-base font-black text-white">🔒 SOUKROMÁ MÍSTNOST</h2>
                 <label className="sq-field-label" htmlFor="playerPin">ŠESTIMÍSTNÝ PIN MÍSTNOSTI</label>
                 <input id="playerPin" value={playerPin}
