@@ -74,7 +74,7 @@ const CATEGORIES = [
   { id: "vseobecne", name: "Všeobecné znalosti", icon: "🧠", description: "Mix zajímavých otázek ze všech oblastí." },
   { id: "zemepis", name: "Zeměpis", icon: "🌍", description: "Země, města, příroda a svět kolem nás." },
   { id: "historie", name: "Historie", icon: "🏛️", description: "Události, osobnosti a důležité okamžiky." },
-  { id: "veda", name: "Věda a technika", icon: "🔬", description: "Objevy, technologie, vesmír a přírodní vědy." },
+  { id: "veda", name: "Věda", icon: "🔬", description: "Objevy, technologie, vesmír a přírodní vědy." },
   { id: "sport", name: "Sport", icon: "⚽", description: "Sportovci, soutěže, pravidla a rekordy." },
   { id: "filmy", name: "Filmy a seriály", icon: "🎬", description: "Filmové hity, seriály a známé postavy." },
   { id: "hudba", name: "Hudba", icon: "🎵", description: "Interpreti, písně, alba a hudební historie." },
@@ -623,7 +623,10 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     return () => clearInterval(interval);
   }, [question?.started_at]);
 
-  // Hostitel automaticky přejde dál, jakmile všichni odpoví nebo vyprší čas.
+  // Hostitel automaticky přejde dál, jakmile všichni odpoví nebo vyprší 30 sekund.
+  const everyoneAnswered =
+    progress.total > 0 && progress.answered >= progress.total;
+
   const canAutoAdvance =
     isHost &&
     gameStatus === "playing" &&
@@ -633,23 +636,46 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
   useEffect(() => {
     if (!canAutoAdvance || !question || !roomPin) return;
 
+    // Pokud někdo ještě neodpověděl, nespouštíme RPC před koncem limitu.
+    if (!everyoneAnswered && remaining > 0) return;
+
     const questionId = question.id;
     if (advancingQuestionRef.current === questionId) return;
 
+    let cancelled = false;
     const timer = window.setTimeout(async () => {
-      // Zámek nastavíme až po doběhnutí čekání, aby fungoval i v React Strict Mode.
-      if (advancingQuestionRef.current === questionId) return;
+      if (cancelled || advancingQuestionRef.current === questionId) return;
       advancingQuestionRef.current = questionId;
-
       setLoading(true);
       setErrorMessage("");
 
       try {
-        const { error } = await supabase.rpc("advance_question", {
-          p_pin: roomPin,
-        });
+        // Databáze je autoritativní. Pokud kvůli rozdílu hodin ještě vrátí
+        // waiting, zkusíme znovu, dokud přechod nepotvrdí.
+        type AdvanceQuestionResult = {
+          success?: boolean;
+          waiting?: boolean;
+          finished?: boolean;
+          question_number?: number;
+        };
 
-        if (error) throw error;
+        let result: AdvanceQuestionResult | null = null;
+        do {
+          const { data, error } = await supabase.rpc("advance_question", {
+            p_pin: roomPin,
+          });
+          if (error) throw error;
+          result = data as AdvanceQuestionResult | null;
+
+          if (result?.waiting && !cancelled) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1000));
+          }
+        } while (result?.waiting && !cancelled);
+
+        if (cancelled) return;
+        if (!result?.success) {
+          throw new Error("Databáze nepotvrdila přechod na další otázku.");
+        }
 
         setQuestion(null);
         setSelectedAnswer(null);
@@ -661,23 +687,29 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
         await loadPlayers(roomPin);
       } catch (error) {
         console.error("Automatický přechod:", error);
-        setErrorMessage(
-          error instanceof Error
-            ? error.message
-            : "Nepodařilo se automaticky přejít na další otázku."
-        );
-        // Při chybě dovolíme opakovaný pokus po další změně podmínek.
-        advancingQuestionRef.current = null;
+        if (!cancelled) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "Nepodařilo se automaticky přejít na další otázku."
+          );
+          advancingQuestionRef.current = null;
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }, 3000);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     canAutoAdvance,
     question?.id,
     roomPin,
+    remaining,
+    everyoneAnswered,
     loadRoomState,
     loadPlayers,
   ]);
