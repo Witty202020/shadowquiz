@@ -4660,3 +4660,38 @@ button, input, select, textarea {
     user-select: none;
   }
 }
+
+
+
+/* ==========================================================
+   SHADOWQUIZ — HIGH CONTRAST ANSWER TEXT
+   Odpovědi jsou bílé ve všech stavech tlačítka.
+   ========================================================== */
+
+.sq-live-question .sq-answer-grid > button,
+.sq-live-question .sq-answer-grid > button *,
+.sq-answer-grid > button,
+.sq-answer-grid > button * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1;
+}
+
+.sq-live-question .sq-answer-grid > button {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, .9),
+    0 0 8px rgba(0, 0, 0, .45) !important;
+}
+
+.sq-live-question .sq-answer-grid > button > span:first-child {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+.sq-live-question .sq-answer-grid > button:disabled,
+.sq-live-question .sq-answer-grid > button:disabled * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
