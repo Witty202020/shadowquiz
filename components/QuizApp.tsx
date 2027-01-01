@@ -636,13 +636,19 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     gameStatus === "playing" &&
     Boolean(question);
 
+  // Přechod se spustí až ve chvíli, kdy jsou dostupné výsledky
+  // a všichni odpověděli, nebo vypršel třicetisekundový limit.
+  // Sledujeme výslednou podmínku, ne každou změnu odpočtu.
+  const canAdvanceCurrentQuestion =
+    Boolean(question) &&
+    questionResults?.question_id === question?.id &&
+    (everyoneAnswered || remaining <= 0);
+
   useEffect(() => {
     if (!canAutoAdvance || !question || !roomPin) return;
 
-    // Po odpovědi všech nebo po vypršení času nejdřív počkáme,
-    // až se načtou výsledky aktuální otázky. Pak je necháme 4 sekundy viditelné.
-    if (!everyoneAnswered && remaining > 0) return;
-    if (questionResults?.question_id !== question.id) return;
+    // Výsledky ponecháme 4 sekundy viditelné a potom přejdeme dál.
+    if (!canAdvanceCurrentQuestion) return;
 
     const questionId = question.id;
     if (advancingQuestionRef.current === questionId) return;
@@ -719,10 +725,9 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
     };
   }, [
     canAutoAdvance,
+    canAdvanceCurrentQuestion,
     question?.id,
-    questionResults?.question_id,
     roomPin,
-    everyoneAnswered,
     loadRoomState,
     loadPlayers,
     loadQuestion,
