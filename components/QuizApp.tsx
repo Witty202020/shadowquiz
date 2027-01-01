@@ -1254,7 +1254,7 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
 
         <div className="sq-answer-grid grid grid-cols-2 gap-3">
           {question.options.map((option, index) => (
-            hiddenAnswerIndices.includes(index) ? null : (
+            hiddenAnswerIndices.includes(index) && questionResults?.question_id !== question.id ? null : (
             <button
               key={index}
               type="button"
@@ -1279,6 +1279,22 @@ export default function QuizApp({ screen, roomPinParam = "" }: { screen: QuizScr
                 <span className="sq-answer-choice-text" style={{ fontSize: "clamp(1.3rem, 1.8vw, 1.65rem)", lineHeight: 1.4 }}>
                   <strong>{String.fromCharCode(65 + index)}:</strong> {option}
                 </span>
+                {showAnswerFeedback && questionResults?.question_id === question.id && (
+                  <span className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold" aria-label="Hráči, kteří vybrali tuto odpověď">
+                    {questionResults.players.filter((player) => player.answer_index === index).length > 0 ? (
+                      questionResults.players
+                        .filter((player) => player.answer_index === index)
+                        .map((player) => (
+                          <span key={player.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-2.5 py-1">
+                            <span aria-hidden="true">{player.avatar || "🎮"}</span>
+                            <span>{player.nickname}</span>
+                          </span>
+                        ))
+                    ) : (
+                      <span className="text-white/65">Nikdo tuto odpověď nevybral</span>
+                    )}
+                  </span>
+                )}
                 {selectedAnswer === index && !showAnswerFeedback && <span className="sq-answer-choice-mark" aria-label="Vybráno">✓</span>}
                 {showAnswerFeedback && questionResults?.question_id === question.id && questionResults.correct_index === index && <span className="sq-answer-choice-mark" aria-label="Správná odpověď">✓</span>}
                 {showAnswerFeedback && selectedAnswer === index && resolvedCorrect === false && <span className="sq-answer-choice-mark" aria-label="Špatná odpověď">×</span>}
