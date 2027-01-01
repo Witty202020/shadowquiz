@@ -78,6 +78,9 @@ const CATEGORIES = [
   { id: "sport", name: "Sport", icon: "⚽", description: "Sportovci, soutěže, pravidla a rekordy." },
   { id: "filmy", name: "Filmy a seriály", icon: "🎬", description: "Filmové hity, seriály a známé postavy." },
   { id: "hudba", name: "Hudba", icon: "🎵", description: "Interpreti, písně, alba a hudební historie." },
+  { id: "poznavacka", name: "Poznávačka", icon: "🧩", description: "Poznávej filmové hlášky, texty písní, citáty, přísloví a rčení." },
+  { id: "pohadky", name: "Pohádky", icon: "🧚", description: "Známé pohádky, princezny, kouzelné bytosti a pohádkové příběhy." },
+  { id: "pro_mladsi_hrace", name: "Pro mladší hráče", icon: "🧸", description: "Jednodušší a zábavné otázky pro malé hráče." },
 ] as const;
 
 type QuizScreen = "home" | "create" | "join" | "room";
